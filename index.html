@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <title>Sfida Autonoma Chimica & Biologia — Open Day Liceo Galeazzo Alessi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Mountains+of+Christmas:wght@700&family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-primary: #06231c;
+      --bg-secondary: #2b0a14;
+      --panel-bg: rgba(8, 38, 30, 0.92);
+      --panel-border: rgba(250, 204, 21, 0.55);
+      --surface-bg: rgba(255, 255, 255, 0.07);
+      --surface-border: rgba(255, 255, 255, 0.16);
+      --text-main: #f8fafc;
+      --accent-gold: #f5c451;
+    }
+
+    * { box-sizing: border-box; user-select: none; }
+    input { user-select: text; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      background:
+        radial-gradient(circle at 12% 6%, rgba(250, 204, 21, 0.22), transparent 34%),
+        radial-gradient(circle at 90% 10%, rgba(225, 29, 72, 0.24), transparent 38%),
+        linear-gradient(145deg, var(--bg-primary), var(--bg-secondary));
+      color: var(--text-main);
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    .font-royal { font-family: 'Mountains of Christmas', 'Cinzel', serif; letter-spacing: 0.02em; }
+    .font-mono-chem { font-family: 'JetBrains Mono', monospace; }
+
+    .glass-panel {
+      background: var(--panel-bg);
+      border: 2px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 24px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+    }
+
+    .inner-surface {
+      background: var(--surface-bg);
+      border: 1.5px solid var(--surface-border);
+    }
+
+    .garland-strip {
+      height: 16px;
+      background:
+        radial-gradient(circle at 14px 9px, #fde047 0 4px, transparent 7px),
+        radial-gradient(circle at 46px 9px, #fb7185 0 4px, transparent 7px),
+        radial-gradient(circle at 78px 9px, #34d399 0 4px, transparent 7px),
+        radial-gradient(circle at 110px 9px, #38bdf8 0 4px, transparent 7px),
+        linear-gradient(180deg, #14532d, #166534);
+      background-size: 128px 16px, 128px 16px, 128px 16px, 128px 16px, auto;
+      animation: twinkle 1.6s ease-in-out infinite alternate;
+    }
+    @keyframes twinkle { from { filter: brightness(0.9); } to { filter: brightness(1.26); } }
+
+    .game-btn {
+      transition: transform 0.14s ease, filter 0.14s ease;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .game-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.07); }
+    .game-btn:active:not(:disabled) { transform: scale(0.96); }
+    .game-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .perspective-1000 { perspective: 1000px; }
+    .card-3d {
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .card-3d.flipped { transform: rotateY(180deg); }
+    .card-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .card-back { transform: rotateY(180deg); }
+
+    .mem-card { height: clamp(95px, 15vh, 132px); }
+    .mem-front {
+      background:
+        linear-gradient(90deg, transparent 45%, #facc15 45%, #facc15 55%, transparent 55%),
+        linear-gradient(0deg, transparent 45%, #facc15 45%, #facc15 55%, transparent 55%),
+        linear-gradient(150deg, #065f46, #047857 55%, #064e3b);
+      border: 2px solid rgba(250, 204, 21, 0.85);
+    }
+
+    @keyframes popIn { 0% { transform: scale(0.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .animate-pop { animation: popIn 0.25s ease forwards; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake { animation: shake 0.35s ease-in-out; }
+  </style>
+</head>
+<body>
+  <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+  <div class="garland-strip w-full"></div>
+
+  <div class="relative z-10 max-w-4xl mx-auto px-3 sm:px-5 py-4 flex flex-col gap-4 min-h-screen">
+
+    <!-- HEADER GIOCATORE (visibile durante le sfide) -->
+    <header id="game-header" class="hidden glass-panel px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-white border-2 border-amber-400 flex items-center justify-center font-black text-slate-900 text-sm">AG</div>
+        <div>
+          <div class="text-[11px] uppercase tracking-wider text-amber-300 font-bold">Giocatore</div>
+          <div id="hud-username" class="font-extrabold text-base sm:text-lg leading-tight"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="inner-surface px-3.5 py-1.5 rounded-full font-mono-chem font-extrabold text-sm sm:text-base flex items-center gap-2">
+          <span id="hud-stage-label" class="text-sky-300">1/4</span>
+        </div>
+        <div id="hud-timer-box" class="inner-surface px-4 py-1.5 rounded-full font-mono-chem font-black text-base sm:text-lg flex items-center gap-1.5 text-amber-300">
+          <span>⏱</span><span id="hud-timer">00</span>s
+        </div>
+        <div class="bg-amber-500 text-slate-950 px-4 py-1.5 rounded-full font-mono-chem font-black text-base sm:text-lg shadow-md">
+          <span id="hud-score">0</span> pt
+        </div>
+      </div>
+    </header>
+
+    <!-- SCHERMATA 0: LOGIN / USERNAME -->
+    <section id="screen-start" class="flex-1 flex items-center justify-center py-6">
+      <div class="glass-panel p-6 sm:p-10 w-full max-w-xl text-center flex flex-col items-center gap-5 animate-pop">
+        <div class="w-20 h-20 rounded-full bg-white border-4 border-amber-400 shadow-xl flex items-center justify-center overflow-hidden">
+          <svg viewBox="0 0 100 100" class="w-full h-full">
+            <defs><path id="topArc" d="M 16,50 A 34,34 0 1,1 84,50" /></defs>
+            <circle cx="50" cy="50" r="47" fill="#ffffff" stroke="#1e293b" stroke-width="2" />
+            <text font-family="Inter, sans-serif" font-size="6.4" font-weight="800" fill="#1e293b">
+              <textPath href="#topArc" startOffset="50%" text-anchor="middle">LICEO SCIENTIFICO STATALE</textPath>
+            </text>
+            <text x="38" y="61" text-anchor="middle" font-family="Cinzel, serif" font-size="33" font-weight="900" fill="#0f172a">A</text>
+            <text x="64" y="61" text-anchor="middle" font-family="Cinzel, serif" font-size="33" font-weight="900" fill="#dc2626">G</text>
+            <line x1="25" y1="68" x2="75" y2="68" stroke="#dc2626" stroke-width="1.2" />
+            <text x="50" y="80" text-anchor="middle" font-family="Georgia, serif" font-size="11.5" font-style="italic" font-weight="700" fill="#dc2626">Perugia</text>
+          </svg>
+        </div>
+
+        <div>
+          <h1 class="font-royal text-3xl sm:text-4xl font-bold text-amber-300">
+            Torneo Natalizio Chimica & Biologia
+          </h1>
+          <p class="text-xs sm:text-sm opacity-85 mt-1 font-semibold">
+            Open Day • Liceo Scientifico "Galeazzo Alessi"
+          </p>
+        </div>
+
+        <div class="inner-surface rounded-2xl p-4 w-full text-left text-xs sm:text-sm space-y-1.5">
+          <div class="font-bold text-amber-300 uppercase tracking-wider text-[11px]">Regole della sfida (~10 min)</div>
+          <p>• <b>4 prove consecutive</b>: Quiz Lampo (8), Indizi (5), Memory 3D (6 coppie), Vero o Falso (8).</p>
+          <p>• Ogni domanda ha il suo <b>timer automatico</b>: non puoi saltarla.</p>
+          <p>• Risposta esatta: <b>+1 / +2 / +3 pt</b> | Errore o tempo scaduto: <b>-1 pt</b>.</p>
+        </div>
+
+        <form id="start-form" class="w-full flex flex-col gap-3">
+          <input
+            id="username-input"
+            type="text"
+            maxlength="24"
+            required
+            placeholder="Inserisci il tuo Username o Nome..."
+            class="inner-surface w-full px-5 py-3.5 rounded-2xl text-base sm:text-lg font-bold text-center text-white focus:border-amber-400 focus:outline-none"
+          />
+          <button type="submit" class="game-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-lg shadow-lg">
+            🚀 Inizia la Sfida
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- SFIDA 1: QUIZ LAMPO (8 domande, 20s ciascuna) -->
+    <section id="stage-quiz" class="hidden glass-panel p-5 sm:p-6 flex flex-col gap-4 animate-pop">
+      <div class="flex items-center justify-between border-b border-white/15 pb-3">
+        <div>
+          <span class="text-xs uppercase tracking-widest text-amber-300 font-bold">Prova 1 di 4 • +2 pt esatto / -1 pt errore</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold">⚡ Quiz Lampo</h2>
+        </div>
+        <span class="inner-surface px-3 py-1 rounded-full font-mono-chem text-sm font-bold text-amber-300">
+          <span id="quiz-idx">1</span>/8
+        </span>
+      </div>
+      <div id="quiz-question" class="inner-surface rounded-2xl p-5 text-lg sm:text-2xl font-bold leading-snug"></div>
+      <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      <div id="quiz-feedback" class="hidden rounded-2xl p-4 text-sm sm:text-base font-bold animate-pop"></div>
+      <div class="flex justify-end">
+        <button id="btn-quiz-next" type="button" class="hidden game-btn px-6 py-2.5 rounded-full bg-indigo-600 text-white font-extrabold text-sm">Prossima ▶</button>
+      </div>
+    </section>
+
+    <!-- SFIDA 2: INDOVINA CON INDIZI (5 schede, 45s ciascuna) -->
+    <section id="stage-indizi" class="hidden glass-panel p-5 sm:p-6 flex flex-col gap-4 animate-pop">
+      <div class="flex items-center justify-between border-b border-white/15 pb-3">
+        <div>
+          <span class="text-xs uppercase tracking-widest text-amber-300 font-bold">Prova 2 di 4 • Indizio <span id="ind-num">1</span>/3 (Vale +<span id="ind-pts">3</span> pt / Errore -1 pt)</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold">🔍 Indovina con Indizi</h2>
+        </div>
+        <span class="inner-surface px-3 py-1 rounded-full font-mono-chem text-sm font-bold text-amber-300">
+          <span id="ind-idx">1</span>/5
+        </span>
+      </div>
+      <div id="ind-testo" class="inner-surface rounded-2xl p-4 sm:p-5 text-base sm:text-xl font-semibold leading-relaxed"></div>
+      <div id="ind-storico-wrap" class="hidden flex-col gap-1.5">
+        <ul id="ind-storico-ul" class="flex flex-col gap-1.5 text-sm opacity-85"></ul>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <input id="ind-input" type="text" autocomplete="off" placeholder="Scrivi la risposta..." class="inner-surface flex-1 px-4 py-3 rounded-xl text-base sm:text-lg font-semibold text-white focus:border-amber-400 focus:outline-none" />
+        <button id="btn-ind-verifica" type="button" class="game-btn px-5 py-3 rounded-xl bg-emerald-600 text-white font-extrabold">✓ Invia</button>
+        <button id="btn-ind-clue" type="button" class="game-btn px-4 py-3 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm">Altro indizio</button>
+      </div>
+      <div id="ind-feedback" class="hidden rounded-xl p-3.5 text-sm sm:text-base font-bold"></div>
+      <div class="flex justify-end">
+        <button id="btn-ind-next" type="button" class="hidden game-btn px-6 py-2.5 rounded-full bg-indigo-600 text-white font-extrabold text-sm">Prossima ▶</button>
+      </div>
+    </section>
+
+    <!-- SFIDA 3: MEMORY 3D (6 coppie, 90s totali) -->
+    <section id="stage-memory" class="hidden glass-panel p-5 sm:p-6 flex flex-col gap-4 animate-pop">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
+        <div>
+          <span class="text-xs uppercase tracking-widest text-amber-300 font-bold">Prova 3 di 4 • +2 pt coppia / -1 pt errore</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold">🎄 Memory 3D Lampo</h2>
+        </div>
+        <span class="inner-surface px-3.5 py-1 rounded-full font-mono-chem text-sm font-bold text-amber-300">
+          Coppie: <span id="mem-matches">0</span>/6
+        </span>
+      </div>
+      <div id="memory-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-3"></div>
+      <div id="mem-feedback" class="hidden rounded-xl p-3.5 text-center font-bold"></div>
+      <div class="flex justify-end">
+        <button id="btn-mem-next" type="button" class="hidden game-btn px-6 py-2.5 rounded-full bg-indigo-600 text-white font-extrabold text-sm">Vai all'ultima prova ▶</button>
+      </div>
+    </section>
+
+    <!-- SFIDA 4: VERO O FALSO EXPRESS (8 affermazioni, 15s ciascuna) -->
+    <section id="stage-vf" class="hidden glass-panel p-5 sm:p-6 flex flex-col gap-4 animate-pop">
+      <div class="flex items-center justify-between border-b border-white/15 pb-3">
+        <div>
+          <span class="text-xs uppercase tracking-widest text-amber-300 font-bold">Prova 4 di 4 • +1 pt esatto / -1 pt errore</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold">⚖️ Vero o Falso Express</h2>
+        </div>
+        <span class="inner-surface px-3 py-1 rounded-full font-mono-chem text-sm font-bold text-amber-300">
+          <span id="vf-idx">1</span>/8
+        </span>
+      </div>
+      <div id="vf-statement" class="inner-surface rounded-2xl p-6 text-center text-lg sm:text-2xl font-bold leading-snug min-h-[120px] flex items-center justify-center"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <button id="btn-vf-true" type="button" class="game-btn py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xl shadow-lg">✓ VERO</button>
+        <button id="btn-vf-false" type="button" class="game-btn py-4 rounded-2xl bg-gradient-to-r from-rose-500 to-red-600 text-white font-black text-xl shadow-lg">✕ FALSO</button>
+      </div>
+      <div id="vf-feedback" class="hidden rounded-2xl p-4 text-sm sm:text-base font-bold animate-pop"></div>
+      <div class="flex justify-end">
+        <button id="btn-vf-next" type="button" class="hidden game-btn px-6 py-2.5 rounded-full bg-indigo-600 text-white font-extrabold text-sm">Prossima ▶</button>
+      </div>
+    </section>
+
+    <!-- SCHERMATA FINALE & CLASSIFICA LOCALE -->
+    <section id="screen-end" class="hidden glass-panel p-6 sm:p-8 flex flex-col items-center gap-5 text-center animate-pop">
+      <h2 class="font-royal text-4xl sm:text-5xl font-bold text-amber-300">🏆 Sfida Completata!</h2>
+      <div class="inner-surface rounded-2xl px-8 py-5 flex flex-col gap-1">
+        <div id="end-username" class="text-xl font-extrabold"></div>
+        <div id="end-score" class="font-mono-chem text-5xl font-black text-amber-300">0 pt</div>
+        <div id="end-time" class="text-xs sm:text-sm opacity-80 font-semibold mt-1"></div>
+      </div>
+
+      <div class="w-full max-w-md text-left">
+        <div class="text-xs uppercase tracking-widest text-amber-300 font-bold mb-2">Classifica di questa postazione</div>
+        <div id="leaderboard-list" class="flex flex-col gap-2 max-h-56 overflow-y-auto pr-1"></div>
+      </div>
+
+      <button id="btn-new-player" type="button" class="game-btn px-8 py-3 rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-base shadow-lg">
+        🔄 Nuovo Giocatore
+      </button>
+    </section>
+  </div>
+
+  <script>
+  (() => {
+    // ===== AUDIO =====
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    function tone(freq, dur = 0.12, type = "sine", vol = 0.1) {
+      if (!AudioCtx) return;
+      if (!audioCtx) audioCtx = new AudioCtx();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.value = freq; g.gain.value = vol;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.stop(audioCtx.currentTime + dur);
+    }
+    const playOk = () => { tone(523, 0.1); setTimeout(() => tone(659, 0.12), 80); setTimeout(() => tone(784, 0.2), 160); };
+    const playErr = () => { tone(220, 0.14, "sawtooth", 0.08); setTimeout(() => tone(175, 0.22, "sawtooth", 0.08), 90); };
+    const playFanfare = () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.22, "triangle", 0.12), i * 110));
+
+    // ===== NEVE E CORIANDOLI =====
+    const canvas = document.getElementById("fx-canvas");
+    const ctx = canvas.getContext("2d");
+    let flakes = [], confetti = [];
+    function resize() {
+      canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+      flakes = Array.from({ length: 30 }, () => ({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 2 + 1, s: Math.random() * 0.7 + 0.3 }));
+    }
+    function launchConfetti(n = 60) {
+      const colors = ["#facc15", "#ef4444", "#22c55e", "#38bdf8", "#ffffff"];
+      for (let i = 0; i < n; i++) {
+        confetti.push({ x: canvas.width * 0.5, y: canvas.height * 0.4, vx: (Math.random() - 0.5) * 11, vy: -Math.random() * 10 - 3, size: 6, color: colors[i % colors.length], life: 100 });
+      }
+    }
+    window.addEventListener("resize", resize); resize();
+    (function loop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "rgba(255,255,255,0.5)";
+      flakes.forEach(f => { ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); f.y += f.s; if (f.y > canvas.height) f.y = -5; });
+      confetti = confetti.filter(p => p.life > 0);
+      confetti.forEach(p => { ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size * 0.6); p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.life--; });
+      requestAnimationFrame(loop);
+    })();
+
+    // ===== STATO GLOBALE GIOCATORE =====
+    let username = "";
+    let score = 0;
+    let totalStartTime = 0;
+    let timerInterval = null;
+    let timeLeft = 0;
+    const LB_KEY = "alessi_openday_autonomo_lb";
+
+    function addScore(delta) {
+      score += delta;
+      document.getElementById("hud-score").textContent = score;
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+
+    function startTimer(seconds, onExpire) {
+      stopTimer();
+      timeLeft = seconds;
+      const el = document.getElementById("hud-timer");
+      const box = document.getElementById("hud-timer-box");
+      el.textContent = timeLeft;
+      box.classList.remove("text-rose-400");
+      box.classList.add("text-amber-300");
+
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        el.textContent = Math.max(0, timeLeft);
+        if (timeLeft <= 5) {
+          box.classList.remove("text-amber-300");
+          box.classList.add("text-rose-400");
+        }
+        if (timeLeft <= 0) {
+          stopTimer();
+          onExpire();
+        }
+      }, 1000);
+    }
+
+    function showSection(id, stageLabel = "") {
+      ["screen-start", "stage-quiz", "stage-indizi", "stage-memory", "stage-vf", "screen-end"].forEach(s => {
+        document.getElementById(s).classList.add("hidden");
+      });
+      document.getElementById(id).classList.remove("hidden");
+      if (stageLabel) document.getElementById("hud-stage-label").textContent = stageLabel;
+    }
+
+    // ===== AVVIO =====
+    document.getElementById("start-form").addEventListener("submit", e => {
+      e.preventDefault();
+      username = document.getElementById("username-input").value.trim();
+      if (!username) return;
+      score = 0;
+      totalStartTime = Date.now();
+      document.getElementById("hud-username").textContent = username;
+      document.getElementById("hud-score").textContent = "0";
+      document.getElementById("game-header").classList.remove("hidden");
+      initQuiz();
+    });
+
+    // ===== PROVA 1: QUIZ LAMPO (8 domande, 20s) =====
+    const quizPool = [
+      { q: "Come si chiama il passaggio di stato da solido a liquido?", opts: ["Solidificazione", "Fusione", "Evaporazione", "Condensazione"], ans: 1, exp: "Quando il ghiaccio fonde diventa acqua liquida." },
+      { q: "Quale formula chimica rappresenta la molecola dell'acqua?", opts: ["CO₂", "NaCl", "H₂O", "O₂"], ans: 2, exp: "2 atomi di idrogeno e 1 di ossigeno." },
+      { q: "Quale organulo è presente nella cellula vegetale ma NON in quella animale?", opts: ["Nucleo", "Mitocondrio", "Cloroplasto", "Membrana"], ans: 2, exp: "I cloroplasti servono per la fotosintesi." },
+      { q: "L'aria che respiriamo è un esempio di:", opts: ["Sostanza pura", "Miscuglio omogeneo", "Miscuglio eterogeneo", "Elemento"], ans: 1, exp: "Miscela di gas come azoto e ossigeno." },
+      { q: "Durante la fotosintesi le piante liberano:", opts: ["Anidride carbonica", "Azoto", "Ossigeno", "Elio"], ans: 2, exp: "Usando luce, acqua e CO₂ liberano O₂." },
+      { q: "Quale tecnica separa la sabbia dall'acqua con un filtro di carta?", opts: ["Distillazione", "Filtrazione", "Magnetismo", "Cristallizzazione"], ans: 1, exp: "Trattiene le particelle solide." },
+      { q: "A livello del mare, l'acqua pura bolle a:", opts: ["50 °C", "90 °C", "100 °C", "120 °C"], ans: 2, exp: "Fonde a 0 °C e bolle a 100 °C." },
+      { q: "Il sale da cucina (cloruro di sodio) ha formula:", opts: ["H₂O", "CO₂", "NaCl", "FeO"], ans: 2, exp: "Formato da sodio (Na) e cloro (Cl)." }
+    ];
+    let qIdx = 0;
+
+    function initQuiz() {
+      qIdx = 0;
+      showSection("stage-quiz", "Prova 1/4");
+      renderQuiz();
+    }
+    function renderQuiz() {
+      const item = quizPool[qIdx];
+      document.getElementById("quiz-idx").textContent = qIdx + 1;
+      document.getElementById("quiz-question").textContent = item.q;
+      const fb = document.getElementById("quiz-feedback");
+      fb.className = "hidden";
+      const btnNext = document.getElementById("btn-quiz-next");
+      btnNext.classList.add("hidden");
+      const opts = document.getElementById("quiz-options");
+      opts.innerHTML = "";
+      const colors = ["bg-rose-600/85", "bg-sky-600/85", "bg-amber-600/85", "bg-emerald-600/85"];
+
+      item.opts.forEach((o, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `game-btn ${colors[i]} text-white p-4 rounded-2xl font-extrabold text-base sm:text-lg text-left shadow-md`;
+        b.textContent = o;
+        b.addEventListener("click", () => handleQuizAnswer(i));
+        opts.appendChild(b);
+      });
+
+      startTimer(20, () => handleQuizAnswer(-1));
+    }
+    function handleQuizAnswer(choice) {
+      stopTimer();
+      const item = quizPool[qIdx];
+      document.querySelectorAll("#quiz-options button").forEach(btn => btn.disabled = true);
+      const fb = document.getElementById("quiz-feedback");
+      fb.classList.remove("hidden");
+      if (choice === item.ans) {
+        playOk(); addScore(2);
+        fb.className = "rounded-2xl p-4 font-bold animate-pop bg-emerald-600/25 border border-emerald-400 text-emerald-200";
+        fb.textContent = `Esatto! +2 pt. ${item.exp}`;
+      } else {
+        playErr(); addScore(-1);
+        fb.className = "rounded-2xl p-4 font-bold animate-pop bg-rose-600/25 border border-rose-400 text-rose-200";
+        fb.textContent = `${choice === -1 ? "Tempo scaduto!" : "Sbagliato!"} -1 pt. Era: "${item.opts[item.ans]}".`;
+      }
+      document.getElementById("btn-quiz-next").textContent = qIdx === quizPool.length - 1 ? "Vai agli Indizi ▶" : "Prossima ▶";
+      document.getElementById("btn-quiz-next").classList.remove("hidden");
+    }
+    document.getElementById("btn-quiz-next").addEventListener("click", () => {
+      if (qIdx < quizPool.length - 1) { qIdx++; renderQuiz(); }
+      else initIndizi();
+    });
+
+    // ===== PROVA 2: INDOVINA CON INDIZI (5 schede, 45s) =====
+    const indPool = [
+      { nome: "Acqua", indizi: ["Ricopre oltre il 70% della superficie terrestre.", "Bolle a 100 °C e ghiaccia a 0 °C.", "La sua formula chimica è H₂O."] },
+      { nome: "Cellula", indizi: ["È l'unità fondamentale di tutti gli esseri viventi.", "Può essere vegetale oppure animale.", "Fu osservata per la prima volta al microscopio da Hooke."] },
+      { nome: "Fotosintesi", indizi: ["Permette alle piante di produrre il proprio nutrimento.", "Richiede luce solare, acqua e CO₂.", "Avviene nei cloroplasti e libera ossigeno."] },
+      { nome: "Ossigeno", indizi: ["Gas essenziale per la respirazione.", "Rappresenta circa il 21% dell'aria.", "Il suo simbolo chimico è O."] },
+      { nome: "DNA", indizi: ["Contiene le istruzioni genetiche della vita.", "Ha la celebre forma a doppia elica.", "Si trova nel nucleo della cellula."] }
+    ];
+    let iIdx = 0, iClue = 0, iDone = false;
+    const norm = s => (s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+    function initIndizi() {
+      iIdx = 0;
+      showSection("stage-indizi", "Prova 2/4");
+      renderIndizi();
+    }
+    function renderIndizi() {
+      iClue = 0; iDone = false;
+      document.getElementById("ind-idx").textContent = iIdx + 1;
+      document.getElementById("ind-input").value = "";
+      document.getElementById("ind-input").disabled = false;
+      document.getElementById("btn-ind-verifica").disabled = false;
+      document.getElementById("btn-ind-clue").disabled = false;
+      document.getElementById("ind-feedback").className = "hidden";
+      document.getElementById("btn-ind-next").classList.add("hidden");
+      updateIndiziUI();
+      startTimer(45, () => finishIndizio(false, "Tempo scaduto! -1 pt."));
+    }
+    function updateIndiziUI() {
+      const s = indPool[iIdx];
+      document.getElementById("ind-num").textContent = iClue + 1;
+      document.getElementById("ind-pts").textContent = [3, 2, 1][iClue];
+      document.getElementById("ind-testo").textContent = `Indizio ${iClue + 1}: ${s.indizi[iClue]}`;
+      const prec = s.indizi.slice(0, iClue);
+      const wrap = document.getElementById("ind-storico-wrap");
+      if (!prec.length) wrap.classList.add("hidden");
+      else {
+        wrap.classList.remove("hidden");
+        document.getElementById("ind-storico-ul").innerHTML = prec.map((t, k) => `<li class="inner-surface rounded-lg px-3 py-1.5">Indizio ${k + 1}: ${t}</li>`).join("");
+      }
+      document.getElementById("btn-ind-clue").disabled = iClue >= 2 || iDone;
+    }
+    function finishIndizio(ok, msg) {
+      iDone = true; stopTimer();
+      document.getElementById("ind-input").disabled = true;
+      document.getElementById("btn-ind-verifica").disabled = true;
+      document.getElementById("btn-ind-clue").disabled = true;
+      const fb = document.getElementById("ind-feedback");
+      fb.classList.remove("hidden");
+      if (ok) {
+        playOk();
+        fb.className = "rounded-xl p-3.5 text-sm sm:text-base font-bold animate-pop bg-emerald-600/25 border border-emerald-400 text-emerald-200";
+      } else {
+        playErr(); addScore(-1);
+        fb.className = "rounded-xl p-3.5 text-sm sm:text-base font-bold animate-pop bg-rose-600/25 border border-rose-400 text-rose-200";
+      }
+      fb.textContent = msg;
+      document.getElementById("btn-ind-next").textContent = iIdx === indPool.length - 1 ? "Vai al Memory 3D ▶" : "Prossima ▶";
+      document.getElementById("btn-ind-next").classList.remove("hidden");
+    }
+    function checkIndizio() {
+      if (iDone) return;
+      const val = norm(document.getElementById("ind-input").value);
+      if (!val) return;
+      const s = indPool[iIdx];
+      if (val === norm(s.nome)) {
+        const pts = [3, 2, 1][iClue];
+        addScore(pts);
+        finishIndizio(true, `Esatto! La parola era "${s.nome}" (+${pts} pt).`);
+      } else {
+        playErr(); addScore(-1);
+        const box = document.getElementById("stage-indizi");
+        box.classList.remove("animate-shake"); void box.offsetWidth; box.classList.add("animate-shake");
+        const fb = document.getElementById("ind-feedback");
+        fb.classList.remove("hidden");
+        fb.className = "rounded-xl p-3 text-sm font-bold bg-rose-600/25 border border-rose-400 text-rose-200";
+        fb.textContent = `Errato! -1 pt. Riprova o chiedi un altro indizio.`;
+        document.getElementById("ind-input").value = "";
+      }
+    }
+    document.getElementById("btn-ind-verifica").addEventListener("click", checkIndizio);
+    document.getElementById("ind-input").addEventListener("keydown", e => { if (e.key === "Enter") checkIndizio(); });
+    document.getElementById("btn-ind-clue").addEventListener("click", () => { if (iClue < 2 && !iDone) { iClue++; updateIndiziUI(); } });
+    document.getElementById("btn-ind-next").addEventListener("click", () => {
+      if (iIdx < indPool.length - 1) { iIdx++; renderIndizi(); }
+      else initMemory();
+    });
+
+    // ===== PROVA 3: MEMORY 3D (6 coppie, 90s) =====
+    const memPairs = [
+      { id: "h2o", a: "H₂O", b: "Acqua" }, { id: "co2", a: "CO₂", b: "Anidride carbonica" },
+      { id: "nacl", a: "NaCl", b: "Sale" }, { id: "fe", a: "Fe", b: "Ferro" },
+      { id: "clor", a: "Cloroplasto", b: "Fotosintesi" }, { id: "dna", a: "DNA", b: "Doppia elica" }
+    ];
+    let memMatches = 0, memFlipped = [], memLock = false, memEnded = false;
+
+    function initMemory() {
+      showSection("stage-memory", "Prova 3/4");
+      memMatches = 0; memFlipped = []; memLock = false; memEnded = false;
+      document.getElementById("mem-matches").textContent = "0";
+      document.getElementById("mem-feedback").className = "hidden";
+      document.getElementById("btn-mem-next").classList.add("hidden");
+
+      const deck = [];
+      memPairs.forEach(p => { deck.push({ id: p.id, txt: p.a, key: true }); deck.push({ id: p.id, txt: p.b, key: false }); });
+      deck.sort(() => Math.random() - 0.5);
+
+      const grid = document.getElementById("memory-grid");
+      grid.innerHTML = "";
+      deck.forEach(c => {
+        const w = document.createElement("div");
+        w.className = "perspective-1000 mem-card cursor-pointer";
+        w.innerHTML = `<div class="card-3d w-full h-full">
+          <div class="card-face mem-front absolute inset-0 rounded-2xl flex items-center justify-center text-3xl shadow-md">🎁</div>
+          <div class="card-face card-back absolute inset-0 rounded-2xl border-2 border-amber-400 bg-slate-900 flex items-center justify-center p-2 text-center font-extrabold ${c.key ? "font-mono-chem text-lg text-amber-300" : "text-sm text-white"}">${c.txt}</div>
+        </div>`;
+        const inner = w.querySelector(".card-3d");
+        w.addEventListener("click", () => {
+          if (memEnded || memLock || inner.classList.contains("flipped")) return;
+          inner.classList.add("flipped");
+          memFlipped.push({ id: c.id, inner });
+          if (memFlipped.length === 2) {
+            memLock = true;
+            const [x, y] = memFlipped;
+            if (x.id === y.id) {
+              playOk(); memMatches++; addScore(2);
+              document.getElementById("mem-matches").textContent = memMatches;
+              memFlipped = []; memLock = false;
+              if (memMatches === memPairs.length) finishMemory(true);
+            } else {
+              playErr(); addScore(-1);
+              setTimeout(() => {
+                x.inner.classList.remove("flipped"); y.inner.classList.remove("flipped");
+                memFlipped = []; memLock = false;
+              }, 750);
+            }
+          }
+        });
+        grid.appendChild(w);
+      });
+
+      startTimer(90, () => finishMemory(false));
+    }
+    function finishMemory(won) {
+      if (memEnded) return;
+      memEnded = true; stopTimer();
+      const fb = document.getElementById("mem-feedback");
+      fb.classList.remove("hidden");
+      if (won) {
+        fb.className = "rounded-xl p-3.5 text-center font-bold bg-emerald-600/25 border border-emerald-400 text-emerald-200";
+        fb.textContent = "Ottimo! Hai trovato tutte le 6 coppie!";
+      } else {
+        fb.className = "rounded-xl p-3.5 text-center font-bold bg-rose-600/25 border border-rose-400 text-rose-200";
+        fb.textContent = `Tempo scaduto! Coppie trovate: ${memMatches}/6.`;
+      }
+      document.getElementById("btn-mem-next").classList.remove("hidden");
+    }
+    document.getElementById("btn-mem-next").addEventListener("click", initVF);
+
+    // ===== PROVA 4: VERO O FALSO EXPRESS (8 affermazioni, 15s) =====
+    const vfPool = [
+      { s: "Le piante respirano ossigeno anche di notte.", a: true, e: "Vero! La respirazione cellulare avviene sempre." },
+      { s: "Il sangue nelle vene è di colore blu.", a: false, e: "Falso! Il sangue è sempre rosso." },
+      { s: "L'acqua bolle sempre a 100 °C, anche in alta montagna.", a: false, e: "Falso! In montagna bolle sotto i 100 °C." },
+      { s: "Gli antibiotici uccidono i virus del raffreddore.", a: false, e: "Falso! Agiscono solo contro i batteri." },
+      { s: "Le cellule animali possiedono i mitocondri.", a: true, e: "Vero! Producono energia per la cellula." },
+      { s: "L'ossigeno è il gas più abbondante nell'aria.", a: false, e: "Falso! È l'azoto (circa 78%)." },
+      { s: "Il suono viaggia nello spazio vuoto.", a: false, e: "Falso! Ha bisogno di un mezzo (aria, acqua, ecc.)." },
+      { s: "La ruggine è una trasformazione chimica del ferro.", a: true, e: "Vero! Il ferro reagisce con ossigeno e umidità." }
+    ];
+    let vfIdx = 0, vfDone = false;
+
+    function initVF() {
+      vfIdx = 0;
+      showSection("stage-vf", "Prova 4/4");
+      renderVF();
+    }
+    function renderVF() {
+      vfDone = false;
+      document.getElementById("vf-idx").textContent = vfIdx + 1;
+      document.getElementById("vf-statement").textContent = vfPool[vfIdx].s;
+      document.getElementById("vf-feedback").className = "hidden";
+      document.getElementById("btn-vf-next").classList.add("hidden");
+      document.getElementById("btn-vf-true").disabled = false;
+      document.getElementById("btn-vf-false").disabled = false;
+      startTimer(15, () => handleVF(null));
+    }
+    function handleVF(choice) {
+      if (vfDone) return;
+      vfDone = true; stopTimer();
+      document.getElementById("btn-vf-true").disabled = true;
+      document.getElementById("btn-vf-false").disabled = true;
+      const item = vfPool[vfIdx];
+      const fb = document.getElementById("vf-feedback");
+      fb.classList.remove("hidden");
+      if (choice === item.a) {
+        playOk(); addScore(1);
+        fb.className = "rounded-2xl p-4 font-bold animate-pop bg-emerald-600/25 border border-emerald-400 text-emerald-200";
+        fb.textContent = `Esatto! +1 pt. ${item.e}`;
+      } else {
+        playErr(); addScore(-1);
+        fb.className = "rounded-2xl p-4 font-bold animate-pop bg-rose-600/25 border border-rose-400 text-rose-200";
+        fb.textContent = `${choice === null ? "Tempo scaduto!" : "Ops!"} -1 pt. ${item.e}`;
+      }
+      document.getElementById("btn-vf-next").textContent = vfIdx === vfPool.length - 1 ? "Vedi Risultato Finale 🏆" : "Prossima ▶";
+      document.getElementById("btn-vf-next").classList.remove("hidden");
+    }
+    document.getElementById("btn-vf-true").addEventListener("click", () => handleVF(true));
+    document.getElementById("btn-vf-false").addEventListener("click", () => handleVF(false));
+    document.getElementById("btn-vf-next").addEventListener("click", () => {
+      if (vfIdx < vfPool.length - 1) { vfIdx++; renderVF(); }
+      else showEndScreen();
+    });
+
+    // ===== SCHERMATA FINALE & CLASSIFICA LOCALE =====
+    function showEndScreen() {
+      stopTimer();
+      document.getElementById("game-header").classList.add("hidden");
+      showSection("screen-end");
+      const elapsedSec = Math.round((Date.now() - totalStartTime) / 1000);
+      const mins = Math.floor(elapsedSec / 60), secs = elapsedSec % 60;
+
+      document.getElementById("end-username").textContent = username;
+      document.getElementById("end-score").textContent = `${score} pt`;
+      document.getElementById("end-time").textContent = `Tempo totale: ${mins}m ${secs}s`;
+
+      let lb = [];
+      try { lb = JSON.parse(localStorage.getItem(LB_KEY)) || []; } catch (_) {}
+      lb.push({ name: username, score, time: elapsedSec });
+      lb.sort((a, b) => b.score - a.score || a.time - b.time);
+      try { localStorage.setItem(LB_KEY, JSON.stringify(lb)); } catch (_) {}
+
+      document.getElementById("leaderboard-list").innerHTML = lb.slice(0, 15).map((p, i) => `
+        <div class="inner-surface rounded-xl px-4 py-2 flex items-center justify-between text-sm font-bold ${i === 0 ? "border-amber-400 text-amber-300" : ""}">
+          <span>${i + 1}. ${p.name}</span>
+          <span class="font-mono-chem">${p.score} pt <span class="opacity-60 text-xs">(${Math.floor(p.time/60)}:${String(p.time%60).padStart(2,'0')})</span></span>
+        </div>
+      `).join("");
+
+      playFanfare(); launchConfetti(90);
+    }
+
+    document.getElementById("btn-new-player").addEventListener("click", () => {
+      document.getElementById("username-input").value = "";
+      showSection("screen-start");
+    });
+  })();
+  </script>
+</body>
+</html>
